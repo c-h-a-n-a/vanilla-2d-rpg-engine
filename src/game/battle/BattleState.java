@@ -252,6 +252,7 @@ public class BattleState {
                 .contains(position);
     }
 
+
     /**
      * Resolves ordered actions and determines the next battle phase.
      *
@@ -263,8 +264,23 @@ public class BattleState {
         List<String> log = new ArrayList<>();
 
         for (BattleAction action : orderedActions) {
-            if (action.attacker().isFainted()
-                    || action.defender().isFainted()) {
+
+            // A monster that fainted before its turn cannot perform its move.
+            if (action.attacker().isFainted()) {
+                log.add(action.attacker().getName()
+                        + "'s turn was skipped because it has fainted!");
+
+                continue;
+            }
+
+            // A move cannot hit a target that fainted earlier in the round.
+            if (action.defender().isFainted()) {
+                log.add(action.attacker().getName()
+                        + "'s " + action.move().getName()
+                        + " was skipped because "
+                        + action.defender().getName()
+                        + " had already fainted!");
+
                 continue;
             }
 
@@ -304,6 +320,7 @@ public class BattleState {
                 ? "No actions were performed."
                 : String.join("\n", log);
     }
+
 
     /**
      * Swaps an active monster with a reserve monster.

@@ -18,17 +18,17 @@ public class BattleMonster {
     private final int defense;
     private final int speed;
 
-    private final BattleMove[] moves;
+    private final MoveInstance[] moves;
 
     /**
-     * Creates a monster at full HP.
+     * Creates a monster at full HP and initializes each move slot at full SP.
      *
      * @param name    display name
      * @param maxHp   maximum (and starting) HP, must be positive
      * @param attack  attack stat
      * @param defense defense stat
      * @param speed   speed stat, decides who acts first
-     * @param moves   exactly {@link #MOVE_COUNT} non-null moves
+     * @param moves   move definitions in slot order, normally {@link #MOVE_COUNT}
      */
     public BattleMonster(
             String name,
@@ -60,7 +60,10 @@ public class BattleMonster {
         this.attack = attack;
         this.defense = defense;
         this.speed = speed;
-        this.moves = moves.clone();
+        this.moves = new MoveInstance[moves.length];
+        for (int index = 0; index < moves.length; index++) {
+            this.moves[index] = new MoveInstance(moves[index]);
+        }
     }
 
     /** Reduces HP by the given amount; HP never drops below zero. */
@@ -109,16 +112,30 @@ public class BattleMonster {
     }
 
     /**
-     * Returns the move in the given slot.
+     * Returns the move definition in the given slot.
      *
      * @param index slot from 0 to {@link #MOVE_COUNT} - 1
      */
     public BattleMove getMove(int index) {
-        return moves[index];
+        return getMoveInstance(index).getMove();
     }
 
-    /** Returns a copy of the move array, so callers cannot modify it. */
+    /** Returns a new array of the monster's move definitions in slot order. */
     public BattleMove[] getMoves() {
-        return moves.clone();
+        BattleMove[] definitions = new BattleMove[moves.length];
+        for (int index = 0; index < moves.length; index++) {
+            definitions[index] = getMove(index);
+        }
+        return definitions;
+    }
+
+    /**
+     * Returns this monster's move instance, which owns the SP for the slot.
+     *
+     * @param index slot index in the monster's moveset
+     * @return the instance owned by this monster
+     */
+    public MoveInstance getMoveInstance(int index) {
+        return moves[index];
     }
 }

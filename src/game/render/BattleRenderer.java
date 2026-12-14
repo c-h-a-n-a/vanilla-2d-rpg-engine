@@ -782,8 +782,12 @@ public class BattleRenderer {
                 );
         }
 
+
         /**
          * Draws the latest battle messages.
+         *
+         * Displays the most recent messages when the log exceeds
+         * the available display space.
          *
          * @param graphics graphics context
          * @param state battle state
@@ -800,15 +804,17 @@ public class BattleRenderer {
                 String[] lines = state.getLastMessage().split("\n");
 
                 int maxLines = 5;
+                int startIndex = Math.max(0, lines.length - maxLines);
 
-                for (int i = 0; i < Math.min(lines.length, maxLines); i++) {
+                for (int i = startIndex; i < lines.length; i++) {
                         graphics.drawString(
                                 lines[i],
                                 50,
-                                panelY + 32 + i * 20
+                                panelY + 32 + (i - startIndex) * 20
                         );
                 }
         }
+
 
         /**
          * Draws the enemy target-selection grid.
