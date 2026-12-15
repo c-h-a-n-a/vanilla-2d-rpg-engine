@@ -191,9 +191,9 @@ public class BattleState {
             }
 
             BattleMonster attacker = playerParty.getActive(slot);
-            BattleMove move = attacker.getMove(moveIndex);
+            MoveInstance moveInstance = attacker.getMoveInstance(moveIndex);
 
-            if (!isValidTarget(move, targetIndex)) {
+            if (!isValidTarget(moveInstance.getMove(), targetIndex)) {
                 return;
             }
 
@@ -204,7 +204,7 @@ public class BattleState {
                     position.row(),
                     position.slot());
 
-            actions.add(new BattleAction(attacker, defender, move));
+            actions.add(new BattleAction(attacker, defender, moveInstance));
         }
 
         // Every living enemy gets one action.
@@ -217,12 +217,10 @@ public class BattleState {
 
             int moveIndex = enemyAI.chooseMoveIndex(enemy);
 
-            BattleMove enemyMove = enemy.getMove(moveIndex);
-
             actions.add(new BattleAction(
                     enemy,
                     playerParty.getActive(targetSlot),
-                    enemyMove
+                    enemy.getMoveInstance(moveIndex)
             ));
         }
 
@@ -256,7 +254,8 @@ public class BattleState {
     /**
      * Resolves ordered actions and determines the next battle phase.
      *
-     * An action is skipped if its attacker or target has already fainted.
+     * An action is skipped if its attacker or target has already fainted
+     * or the selected move has insufficient SP. Only executed moves spend SP.
      *
      * @param orderedActions actions ordered by speed
      */
@@ -268,7 +267,7 @@ public class BattleState {
             // A monster that fainted before its turn cannot perform its move.
             if (action.attacker().isFainted()) {
                 log.add(action.attacker().getName()
-                        + "'s turn was skipped because it has fainted!");
+                        + "'s turn was skipped (fainted, 0 SP spent).");
 
                 continue;
             }
@@ -276,11 +275,20 @@ public class BattleState {
             // A move cannot hit a target that fainted earlier in the round.
             if (action.defender().isFainted()) {
                 log.add(action.attacker().getName()
-                        + "'s " + action.move().getName()
-                        + " was skipped because "
-                        + action.defender().getName()
-                        + " had already fainted!");
+                        + " skipped " + action.move().getName()
+                        + " (" + action.defender().getName()
+                        + " fainted, 0 SP spent).");
 
+                continue;
+            }
+
+            // Spend SP only when the attacker and target are both still in battle.
+            MoveInstance moveInstance = action.moveInstance();
+            if (!moveInstance.tryConsumeSp()) {
+                log.add(action.attacker().getName()
+                        + " skipped " + action.move().getName()
+                        + " (needs " + action.move().getSpCost()
+                        + " SP, has " + moveInstance.getCurrentSp() + ").");
                 continue;
             }
 
@@ -295,7 +303,7 @@ public class BattleState {
             log.add(action.attacker().getName()
                     + " used " + action.move().getName()
                     + " on " + action.defender().getName()
-                    + "! (" + damage + " damage)");
+                    + "! (" + damage + " damage, -" + action.move().getSpCost() + " SP)");
 
             if (action.defender().isFainted()) {
                 log.add(action.defender().getName() + " fainted!");
