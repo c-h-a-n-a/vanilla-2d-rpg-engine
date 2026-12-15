@@ -6,10 +6,15 @@ package game.battle;
  *
  * @param attacker the monster performing the move
  * @param defender the monster receiving it
- * @param move     the move being used
+ * @param moveInstance the attacker's selected move slot, including its current SP
  */
 public record BattleAction(
         BattleMonster attacker,
         BattleMonster defender,
-        BattleMove move) {
+        MoveInstance moveInstance) {
+
+    /** Returns the move definition used for damage calculation and battle messages. */
+    public BattleMove move() {
+        return moveInstance.getMove();
+    }
 }
