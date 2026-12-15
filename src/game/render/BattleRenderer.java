@@ -1,9 +1,6 @@
 package game.render;
 
-import game.battle.BattleMonster;
-import game.battle.BattleParty;
-import game.battle.BattleState;
-import game.battle.EnemyFormation;
+import game.battle.*;
 import game.state.BattleController;
 
 import java.awt.BasicStroke;
@@ -53,6 +50,7 @@ public class BattleRenderer {
         private static final Color PANEL = new Color(235, 235, 220);
         private static final Color TEXT = new Color(35, 40, 50);
         private static final Color DIM_TEXT = new Color(140, 140, 130);
+        private static final Color INSUFFICIENT_SP = new Color(145, 40, 30);
         private static final Color SELECTED = new Color(255, 215, 90);
         private static final Color HP_TRACK = new Color(60, 60, 60);
 
@@ -977,6 +975,8 @@ public class BattleRenderer {
                 int cursor) {
 
                 for (int i = 0; i < BattleMonster.MOVE_COUNT; i++) {
+                        MoveInstance instance = monster.getMoveInstance(i);
+                        BattleMove move = instance.getMove();
                         int x = menuX + (i % 2) * columnWidth;
                         int top = gridTop + (i / 2) * 44;
 
@@ -991,26 +991,25 @@ public class BattleRenderer {
                         graphics.setColor(TEXT);
                         graphics.setFont(TITLE_FONT);
 
-                        graphics.drawString(
-                                monster.getMove(i).getName(),
-                                x,
-                                top + 26
-                        );
+                        graphics.drawString(move.getName(), x, top + 17);
 
-                        graphics.setColor(DIM_TEXT);
                         graphics.setFont(SMALL_FONT);
+                        graphics.setFont(SMALL_FONT);
+                        String power = "PWR " + move.getPower();
+                        int right = x + columnWidth - 30;
+                        int powerWidth = graphics.getFontMetrics().stringWidth(power);
+                        graphics.drawString(power, right - powerWidth, top + 17);
 
-                        String power =
-                                "PWR " + monster.getMove(i).getPower();
+                        String stamina = "SP " + instance.getCurrentSp() + "/" + instance.getMaxSp();
+                        if (!instance.hasEnoughSp()) {
+                                graphics.setColor(INSUFFICIENT_SP);
+                                stamina += " (low)";
+                        }
+                        graphics.drawString(stamina, x, top + 33);
 
-                        int powerWidth =
-                                graphics.getFontMetrics().stringWidth(power);
-
-                        graphics.drawString(
-                                power,
-                                x + columnWidth - 20 - powerWidth,
-                                top + 26
-                        );
+                        String cost = "Cost " + move.getSpCost();
+                        int costWidth = graphics.getFontMetrics().stringWidth(cost);
+                        graphics.drawString(cost, right - costWidth, top + 33);
                 }
         }
 
