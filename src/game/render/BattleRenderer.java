@@ -1,6 +1,11 @@
 package game.render;
 
-import game.battle.*;
+import game.battle.BattleMonster;
+import game.battle.BattleMove;
+import game.battle.BattleParty;
+import game.battle.BattleState;
+import game.battle.EnemyFormation;
+import game.battle.MoveInstance;
 import game.state.BattleController;
 
 import java.awt.BasicStroke;
@@ -189,10 +194,10 @@ public class BattleRenderer {
                                 );
                         }
 
-                        int chosen = controller.getChosenMove(slot);
+                        BattleMove chosen = controller.getChosenMoveDefinition(slot);
 
-                        String note = chosen >= 0
-                                ? "Next: " + monster.getMove(chosen).getName()
+                        String note = chosen != null
+                                ? "Next: " + chosen.getName()
                                 : "";
 
                         drawPlayerInfoPanel(
@@ -747,9 +752,10 @@ public class BattleRenderer {
                                 + (controller.canGoBack() ? "   X: back" : "");
                 }
 
-                graphics.setColor(TEXT);
+                String feedback = controller.getMoveFeedback();
+                graphics.setColor(feedback.isEmpty() ? TEXT : INSUFFICIENT_SP);
                 graphics.setFont(TITLE_FONT);
-                graphics.drawString(title, menuX, panelY + 28);
+                graphics.drawString(feedback.isEmpty() ? title : feedback, menuX, panelY + 28);
 
                 if (controller.getMode() == BattleController.Mode.SWITCH_SELECT) {
                         drawReserveGrid(
@@ -839,9 +845,7 @@ public class BattleRenderer {
                                 .getPlayerParty()
                                 .getActive(currentSlot);
 
-                BattleMoveInfo moveInfo =
-                        getSelectedMoveInfo(attacker,
-                                controller.getChosenMove(currentSlot));
+                BattleMove selectedMove = controller.getChosenMoveDefinition(currentSlot);
 
                 graphics.setColor(TEXT);
                 graphics.setFont(TITLE_FONT);
@@ -855,11 +859,13 @@ public class BattleRenderer {
                 graphics.setFont(SMALL_FONT);
                 graphics.setColor(DIM_TEXT);
 
-                graphics.drawString(
-                        moveInfo.description,
-                        menuX,
-                        panelY + 43
-                );
+                if (selectedMove != null) {
+                        graphics.drawString(
+                                selectedMove.getName() + " - " + selectedMove.getTargetType().name(),
+                                menuX,
+                                panelY + 43
+                        );
+                }
 
                 int columnWidth = (screenWidth / 2 - 70) / 3;
 
@@ -929,35 +935,7 @@ public class BattleRenderer {
         }
 
         /**
-         * Holds the selected move description for the target menu.
-         */
-        private record BattleMoveInfo(String description) {
-        }
-
-        /**
-         * Creates the target menu description for the selected move.
-         *
-         * @param attacker attacking monster
-         * @param moveIndex selected move index
-         * @return move description
-         */
-        private BattleMoveInfo getSelectedMoveInfo(
-                BattleMonster attacker,
-                int moveIndex) {
-
-                if (attacker == null || moveIndex < 0) {
-                        return new BattleMoveInfo("");
-                }
-
-                String type = attacker.getMove(moveIndex).getTargetType().name();
-
-                return new BattleMoveInfo(
-                        attacker.getMove(moveIndex).getName() + " - " + type
-                );
-        }
-
-        /**
-         * Draws the four-move grid.
+         * Draws each move's name, power, remaining and maximum SP, and cost.
          *
          * @param graphics graphics context
          * @param monster current monster
@@ -974,7 +952,24 @@ public class BattleRenderer {
                 int columnWidth,
                 int cursor) {
 
-                for (int i = 0; i < BattleMonster.MOVE_COUNT; i++) {
+                if (monster.needsFallback()) {
+                        BattleMove fallback = BattleMove.FALLBACK;
+                        drawGridCell(graphics, menuX, gridTop, columnWidth * 2, true);
+                        graphics.setColor(TEXT);
+                        graphics.setFont(TITLE_FONT);
+                        graphics.drawString(fallback.getName(), menuX, gridTop + 17);
+                        graphics.setFont(SMALL_FONT);
+                        graphics.drawString(
+                                fallback.getTargetType().name() + "    PWR " + fallback.getPower()
+                                        + "    Cost " + fallback.getSpCost() + " SP",
+                                menuX, gridTop + 33
+                        );
+                        graphics.setFont(BODY_FONT);
+                        graphics.drawString("No regular move has enough SP.", menuX, gridTop + 67);
+                        return;
+                }
+
+                for (int i = 0; i < monster.getMoveCount(); i++) {
                         MoveInstance instance = monster.getMoveInstance(i);
                         BattleMove move = instance.getMove();
                         int x = menuX + (i % 2) * columnWidth;
@@ -993,7 +988,6 @@ public class BattleRenderer {
 
                         graphics.drawString(move.getName(), x, top + 17);
 
-                        graphics.setFont(SMALL_FONT);
                         graphics.setFont(SMALL_FONT);
                         String power = "PWR " + move.getPower();
                         int right = x + columnWidth - 30;

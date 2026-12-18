@@ -10,7 +10,7 @@ import java.util.List;
  */
 public final class BattleFactory {
 
-    private static final BattleMove TACKLE = move("Tackle", 7, 35, 1);
+    private static final BattleMove TACKLE = move("Tackle", 7, 1, 1);
 
     private BattleFactory() {
     }
@@ -23,10 +23,10 @@ public final class BattleFactory {
     public static BattleParty createPlayerParty() {
         return new BattleParty(List.of(
                 create("Blaze", 100, 10, 4, 8,
-                        move("Scratch", 6, 35, 1),
-                        move("Ember", 9, BattleMove.TargetType.RANGED, 25, 2),
+                        move("Scratch", 6, 1, 1),
+                        move("Ember", 9, BattleMove.TargetType.RANGED, 2, 2),
                         TACKLE,
-                        move("Bite", 8, 35, 1)),
+                        move("Bite", 8, 1, 1)),
 
                 create("Tide", 44, 9, 5, 7,
                         move("Splash", 5, BattleMove.TargetType.RANGED, 35, 1),
