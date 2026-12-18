@@ -9,6 +9,9 @@ public class BattleMonster {
     /** Every monster has exactly this many moves (Pokémon-style). */
     public static final int MOVE_COUNT = 4;
 
+    /** Command index reserved for the fallback, outside the four regular slots. */
+    public static final int FALLBACK_INDEX = MOVE_COUNT;
+
     private final String name;
 
     private final int maxHp;
@@ -19,6 +22,7 @@ public class BattleMonster {
     private final int speed;
 
     private final MoveInstance[] moves;
+    private final MoveInstance fallback = new MoveInstance(BattleMove.FALLBACK);
 
     /**
      * Creates a monster at full HP and initializes each move slot at full SP.
@@ -51,6 +55,9 @@ public class BattleMonster {
         for (BattleMove move : moves) {
             if (move == null) {
                 throw new IllegalArgumentException("Moves cannot be null.");
+            }
+            if (move == BattleMove.FALLBACK) {
+                throw new IllegalArgumentException("The fallback cannot occupy a regular move slot.");
             }
         }
 
@@ -136,6 +143,38 @@ public class BattleMonster {
      * @return the instance owned by this monster
      */
     public MoveInstance getMoveInstance(int index) {
+        return moves[index];
+    }
+
+    /** Returns the number of regular moves in the battle menu. */
+    public int getMoveCount() {
+        return Math.min(moves.length, MOVE_COUNT);
+    }
+
+    /** Returns true only when every regular move has less SP than its cost. */
+    public boolean needsFallback() {
+        for (int index = 0; index < getMoveCount(); index++) {
+            if (moves[index].hasEnoughSp()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Resolves a battle command without spending SP or replacing a learned move.
+     * Regular moves still undergo an SP check when the action executes.
+     *
+     * @param index regular move slot or {@link #FALLBACK_INDEX}
+     * @return the selected instance, or null for an invalid slot or premature fallback
+     */
+    public MoveInstance getActionMove(int index) {
+        if (index == FALLBACK_INDEX) {
+            return needsFallback() ? fallback : null;
+        }
+        if (index < 0 || index >= getMoveCount()) {
+            return null;
+        }
         return moves[index];
     }
 }

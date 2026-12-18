@@ -71,6 +71,20 @@ public class BattleState {
         this.enemyAI = enemyAI;
 
         this.lastMessage = createEncounterMessage();
+
+//        // TEMPORARY TEST — Remove after testing Step 3.
+//        BattleMonster test = playerParty.getActive(0);
+//
+//        for (int i = 0; i < test.getMoveCount(); i++) {
+//            MoveInstance move = test.getMoveInstance(i);
+//
+//            while (move.hasEnoughSp()) {
+//                move.tryConsumeSp();
+//            }
+//        }
+//
+//// Leave Scratch with one remaining use.
+//        test.getMoveInstance(0).restoreSp(1);
     }
 
     /**
@@ -161,9 +175,10 @@ public class BattleState {
      *
      * Each living player monster uses its selected move against its selected
      * enemy position. Every living enemy then receives one AI-selected action.
-     * All actions are ordered by attacker speed.
+     * All actions are ordered by attacker speed. Queuing a move costs no SP.
      *
-     * @param moveIndices selected move for each active player slot
+     * @param moveIndices regular move slot or {@link BattleMonster#FALLBACK_INDEX}
+     *                    for each active player monster
      * @param targetIndices selected enemy position for each active player slot
      */
     public void executeRound(int[] moveIndices, int[] targetIndices) {
@@ -186,14 +201,10 @@ public class BattleState {
             int moveIndex = moveIndices[slot];
             int targetIndex = targetIndices[slot];
 
-            if (moveIndex < 0 || moveIndex >= BattleMonster.MOVE_COUNT) {
-                return;
-            }
-
             BattleMonster attacker = playerParty.getActive(slot);
             MoveInstance moveInstance = attacker.getMoveInstance(moveIndex);
 
-            if (!isValidTarget(moveInstance.getMove(), targetIndex)) {
+            if (moveInstance == null || !isValidTarget(moveInstance.getMove(), targetIndex)) {
                 return;
             }
 
@@ -215,12 +226,15 @@ public class BattleState {
                 continue;
             }
 
-            int moveIndex = enemyAI.chooseMoveIndex(enemy);
+            MoveInstance moveInstance = enemy.getActionMove(enemyAI.chooseMoveIndex(enemy));
+            if (moveInstance == null) {
+                continue;
+            }
 
             actions.add(new BattleAction(
                     enemy,
                     playerParty.getActive(targetSlot),
-                    enemy.getMoveInstance(moveIndex)
+                    moveInstance
             ));
         }
 
@@ -300,10 +314,12 @@ public class BattleState {
 
             action.defender().takeDamage(damage);
 
+            int cost = action.move().getSpCost();
+            String spChange = cost == 0 ? "0 SP" : "-" + cost + " SP";
             log.add(action.attacker().getName()
                     + " used " + action.move().getName()
                     + " on " + action.defender().getName()
-                    + "! (" + damage + " damage, -" + action.move().getSpCost() + " SP)");
+                    + "! (" + damage + " damage, " + spChange + ")");
 
             if (action.defender().isFainted()) {
                 log.add(action.defender().getName() + " fainted!");

@@ -15,14 +15,26 @@ public class BattleMove {
         RANGED
     }
 
+    /** Available only when none of the monster's regular moves can be paid for. */
+    public static final BattleMove FALLBACK = new BattleMove();
+
     private final String name;
     private final int power;
     private final TargetType targetType;
     private final  int maxSp;
     private final int spCost;
 
+    /** Creates the single cost-free fallback definition. Regular moves require SP. */
+    private BattleMove() {
+        this.name = "Last Effort";
+        this.power = 2;
+        this.targetType = TargetType.MELEE;
+        this.maxSp = 0;
+        this.spCost = 0;
+    }
+
     /**
-     * CCreates a melee move with the default stamina settings.
+     * Creates a melee move with the default stamina settings.
      *
      * @param name display name
      * @param power base power
@@ -43,7 +55,7 @@ public class BattleMove {
     }
 
     /**
-     * reates a move with an explicit targeting type and default stamina settings.
+     * Creates a move with an explicit targeting type and default stamina settings.
      *
      * @param name display name
      * @param power base power

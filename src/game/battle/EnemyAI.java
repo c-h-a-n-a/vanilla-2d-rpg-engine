@@ -33,17 +33,28 @@ public class EnemyAI {
     }
 
     /**
-     * Picks which move an enemy will use.
+     * Picks uniformly among moves the enemy can afford.
      *
      * @param enemy enemy choosing a move
-     * @return move index from 0 to 3
+     * @return a regular move index, or {@link BattleMonster#FALLBACK_INDEX}
+     *         when every regular move has insufficient SP
      */
     public int chooseMoveIndex(BattleMonster enemy) {
         if (enemy == null) {
             throw new IllegalArgumentException("Enemy cannot be null.");
         }
 
-        return random.nextInt(BattleMonster.MOVE_COUNT);
+        List<Integer> candidates = new ArrayList<>();
+        for (int index = 0; index < enemy.getMoveCount(); index++) {
+            if (enemy.getMoveInstance(index).hasEnoughSp()) {
+                candidates.add(index);
+            }
+        }
+
+        if (candidates.isEmpty()) {
+            return BattleMonster.FALLBACK_INDEX;
+        }
+        return candidates.get(random.nextInt(candidates.size()));
     }
 
     /**

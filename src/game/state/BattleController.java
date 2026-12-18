@@ -5,6 +5,7 @@ import game.battle.BattleMove;
 import game.battle.BattleParty;
 import game.battle.BattleState;
 import game.battle.EnemyFormation;
+import game.battle.MoveInstance;
 import game.input.KeyboardInput;
 
 import java.awt.event.KeyEvent;
@@ -40,6 +41,7 @@ public class BattleController {
     private int currentSlot;
     private int cursor;
     private int targetCursor;
+    private String moveFeedback = "";
 
     private boolean finished;
     private boolean playerWon;
@@ -101,10 +103,17 @@ public class BattleController {
      * Handles the move-selection menu.
      */
     private void updateMoveSelection() {
-        cursor = navigate(cursor, BattleMonster.MOVE_COUNT, 2);
+        BattleMonster monster = state.getPlayerParty().getActive(currentSlot);
+        boolean fallback = monster.needsFallback();
+        int previousCursor = cursor;
+        cursor = fallback ? navigate(0, 1, 1) : navigate(cursor, monster.getMoveCount(), 2);
+        if (cursor != previousCursor || fallback) {
+            moveFeedback = "";
+        }
 
         if (switchPressed()) {
             if (state.getPlayerParty().hasLivingReserve()) {
+                moveFeedback = "";
                 mode = Mode.SWITCH_SELECT;
                 cursor = firstSwitchableReserve();
             }
@@ -113,27 +122,31 @@ public class BattleController {
         }
 
         if (backPressed()) {
+            moveFeedback = "";
             goBackOneSlot();
             return;
         }
 
         if (confirmPressed()) {
-            chosenMoves[currentSlot] = cursor;
-            chosenTargets[currentSlot] = NO_SELECTION;
-
-            BattleMove selectedMove =
-                    state.getPlayerParty()
-                            .getActive(currentSlot)
-                            .getMove(cursor);
-
-            List<EnemyFormation.Position> validTargets =
-                    state.getTargetablePositions(selectedMove);
-
-            if (validTargets.isEmpty()) {
-                chosenMoves[currentSlot] = NO_SELECTION;
+            int moveIndex = fallback ? BattleMonster.FALLBACK_INDEX : cursor;
+            MoveInstance selected = monster.getActionMove(moveIndex);
+            if (!selected.hasEnoughSp()) {
+                moveFeedback = selected.getMove().getName()
+                        + " needs " + selected.getMove().getSpCost()
+                        + " SP. Only " + selected.getCurrentSp() + " left.";
                 return;
             }
 
+            List<EnemyFormation.Position> validTargets =
+                    state.getTargetablePositions(selected.getMove());
+
+            if (validTargets.isEmpty()) {
+                return;
+            }
+
+            moveFeedback = "";
+            chosenMoves[currentSlot] = moveIndex;
+            chosenTargets[currentSlot] = NO_SELECTION;
             targetCursor =
                     state.getEnemyFormation().getPositionIndex(validTargets.get(0));
 
@@ -145,26 +158,17 @@ public class BattleController {
      * Handles enemy target selection for the current player monster.
      */
     private void updateTargetSelection() {
-        BattleMove selectedMove =
-                state.getPlayerParty()
-                        .getActive(currentSlot)
-                        .getMove(chosenMoves[currentSlot]);
+        List<EnemyFormation.Position> validTargets = getTargetablePositionsForCurrentMove();
 
-        List<EnemyFormation.Position> validTargets =
-                state.getTargetablePositions(selectedMove);
-
-        if (validTargets.isEmpty()) {
+        if (validTargets.isEmpty() || backPressed()) {
+            // The menu cursor stays on its cell, even when the command is the fallback.
+            chosenMoves[currentSlot] = NO_SELECTION;
+            chosenTargets[currentSlot] = NO_SELECTION;
             mode = Mode.MOVE_SELECT;
             return;
         }
 
         targetCursor = navigateTargets(targetCursor, validTargets);
-
-        if (backPressed()) {
-            mode = Mode.MOVE_SELECT;
-            cursor = chosenMoves[currentSlot];
-            return;
-        }
 
         if (confirmPressed()) {
             chosenTargets[currentSlot] = targetCursor;
@@ -202,9 +206,7 @@ public class BattleController {
 
         if (!forced && backPressed()) {
             mode = Mode.MOVE_SELECT;
-            cursor = chosenMoves[currentSlot] >= 0
-                    ? chosenMoves[currentSlot]
-                    : 0;
+            cursor = 0;
             return;
         }
 
@@ -227,6 +229,7 @@ public class BattleController {
         Arrays.fill(chosenMoves, NO_SELECTION);
         Arrays.fill(chosenTargets, NO_SELECTION);
 
+        moveFeedback = "";
         mode = Mode.MOVE_SELECT;
 
         int first = nextActingSlot(0);
@@ -521,14 +524,34 @@ public class BattleController {
         return cursor;
     }
 
+    /** Returns the failed move selection message, or an empty string. */
+    public String getMoveFeedback() {
+        return moveFeedback;
+    }
+
     /**
      * Returns the move queued for a player slot.
      *
      * @param slot active slot
-     * @return move index, or -1
+     * @return regular move index, {@link BattleMonster#FALLBACK_INDEX}, or -1
      */
     public int getChosenMove(int slot) {
         return chosenMoves[slot];
+    }
+
+    /**
+     * Resolves the queued move for targeting and display, including the fallback.
+     *
+     * @param slot active player slot
+     * @return the queued move definition, or null when no move is selected
+     */
+    public BattleMove getChosenMoveDefinition(int slot) {
+        BattleMonster monster = state.getPlayerParty().getActive(slot);
+        if (monster == null || chosenMoves[slot] == NO_SELECTION) {
+            return null;
+        }
+        MoveInstance selected = monster.getActionMove(chosenMoves[slot]);
+        return selected == null ? null : selected.getMove();
     }
 
     /**
@@ -552,17 +575,11 @@ public class BattleController {
      * @return valid target positions
      */
     public List<EnemyFormation.Position> getTargetablePositionsForCurrentMove() {
-        if (mode != Mode.TARGET_SELECT || currentSlot < 0
-                || currentSlot >= BattleParty.ACTIVE_SLOTS
-                || chosenMoves[currentSlot] < 0) {
+        if (mode != Mode.TARGET_SELECT) {
             return List.of();
         }
 
-        BattleMonster monster =
-                state.getPlayerParty().getActive(currentSlot);
-
-        return state.getTargetablePositions(
-                monster.getMove(chosenMoves[currentSlot]));
+        return state.getTargetablePositions(getChosenMoveDefinition(currentSlot));
     }
 
     /**
